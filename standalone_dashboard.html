@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KRW IRS Bootstrapping Dashboard</title>
+    
+    <!-- Handsontable -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/handsontable@14.0.0/dist/handsontable.full.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/handsontable@14.0.0/dist/handsontable.full.min.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Axios -->
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.2/dist/axios.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .control-panel {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        select {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s;
+            min-width: 200px;
+        }
+
+        select:focus {
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .error-message {
+            background: #fee;
+            border-left: 4px solid #f44;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            color: #c00;
+        }
+
+        .spreadsheet-container {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .spreadsheet-container h2 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .hint {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+        }
+
+        #spreadsheet {
+            height: 400px;
+            overflow: hidden;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .chart-container h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .chart-wrapper {
+            height: 400px;
+            margin-bottom: 30px;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        .result-table h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        table th, table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+
+        table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .footer {
+            text-align: center;
+            color: white;
+            padding: 20px;
+            margin-top: 30px;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏦 KRW IRS Bootstrapping Dashboard</h1>
+            <p>Interest Rate Swap 금리 부트스트래핑 계산기</p>
+        </div>
+
+        <div class="control-panel">
+            <div class="control-group">
+                <label for="date-select">기준일 선택:</label>
+                <select id="date-select"></select>
+            </div>
+
+            <div class="button-group">
+                <button id="btn-bootstrap" class="btn-primary">
+                    🚀 Bootstrap
+                </button>
+                <button id="btn-add-row" class="btn-secondary">
+                    ➕ 행 추가
+                </button>
+                <button id="btn-clear" class="btn-secondary">
+                    🗑️ 데이터 초기화
+                </button>
+            </div>
+        </div>
+
+        <div id="error-container" class="error-message hidden"></div>
+
+        <div class="spreadsheet-container">
+            <h2>📊 IRS 금리 데이터</h2>
+            <p class="hint">💡 엑셀에서 데이터를 복사하여 붙여넣을 수 있습니다</p>
+            <div id="spreadsheet"></div>
+        </div>
+
+        <div id="chart-section" class="chart-container hidden">
+            <h2>📈 부트스트래핑 결과</h2>
+            <div class="chart-wrapper">
+                <canvas id="result-chart"></canvas>
+            </div>
+
+            <div class="results-grid">
+                <div class="result-table">
+                    <h3>Zero Rates</h3>
+                    <table id="zero-rates-table">
+                        <thead>
+                            <tr>
+                                <th>Tenor</th>
+                                <th>Rate (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <div class="result-table">
+                    <h3>Forward Rates</h3>
+                    <table id="forward-rates-table">
+                        <thead>
+                            <tr>
+                                <th>Tenor</th>
+                                <th>Rate (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Powered by QuantLib & Handsontable</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:5000/api';
+        let hot = null;
+        let chart = null;
+
+        // Handsontable 초기화
+        function initSpreadsheet() {
+            const container = document.getElementById('spreadsheet');
+            hot = new Handsontable(container, {
+                data: [],
+                colHeaders: ['Tenor', 'Rate (%)'],
+                columns: [
+                    { data: 0, type: 'text' },
+                    { data: 1, type: 'numeric', numericFormat: { pattern: '0.0000' } }
+                ],
+                rowHeaders: true,
+                width: '100%',
+                height: 400,
+                licenseKey: 'non-commercial-and-evaluation',
+                contextMenu: true,
+                manualColumnResize: true,
+                manualRowResize: true,
+                stretchH: 'all'
+            });
+        }
+
+        // 날짜 목록 로드
+        async function loadDates() {
+            try {
+                const response = await axios.get(`${API_BASE_URL}/dates`);
+                const dates = response.data;
+                const select = document.getElementById('date-select');
+                
+                dates.forEach(date => {
+                    const option = document.createElement('option');
+                    option.value = date;
+                    option.textContent = date;
+                    select.appendChild(option);
+                });
+
+                if (dates.length > 0) {
+                    select.value = dates[0];
+                    loadRatesForDate(dates[0]);
+                }
+            } catch (error) {
+                showError('날짜 목록을 불러오는데 실패했습니다: ' + error.message);
+            }
+        }
+
+        // 특정 날짜의 금리 데이터 로드
+        async function loadRatesForDate(date) {
+            try {
+                const response = await axios.get(`${API_BASE_URL}/rates/${date}`);
+                const rates = response.data;
+                const data = rates.map(r => [r.tenor, r.rate]);
+                hot.loadData(data);
+                hideError();
+                hideChart();
+            } catch (error) {
+                showError('금리 데이터를 불러오는데 실패했습니다: ' + error.message);
+            }
+        }
+
+        // Bootstrap 실행
+        async function performBootstrap() {
+            try {
+                const btn = document.getElementById('btn-bootstrap');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="loading"></span> 계산 중...';
+
+                const data = hot.getData();
+                const ratesData = data
+                    .filter(row => row[0] && row[1])
+                    .map(row => ({
+                        tenor: row[0],
+                        rate: parseFloat(row[1])
+                    }));
+
+                if (ratesData.length === 0) {
+                    showError('유효한 금리 데이터가 없습니다.');
+                    return;
+                }
+
+                const selectedDate = document.getElementById('date-select').value;
+                const response = await axios.post(`${API_BASE_URL}/bootstrap`, {
+                    valueDate: selectedDate,
+                    rates: ratesData
+                });
+
+                displayResults(response.data);
+                hideError();
+            } catch (error) {
+                showError('부트스트래핑 계산에 실패했습니다: ' + (error.response?.data?.error || error.message));
+            } finally {
+                const btn = document.getElementById('btn-bootstrap');
+                btn.disabled = false;
+                btn.innerHTML = '🚀 Bootstrap';
+            }
+        }
+
+        // 결과 표시
+        function displayResults(result) {
+            // 차트 표시
+            showChart();
+            
+            // 차트 데이터 준비
+            const labels = result.zeroRates.map(r => r.tenor);
+            const zeroRatesData = result.zeroRates.map(r => r.rate);
+            const forwardRatesData = result.forwardRates.map(r => r.rate);
+
+            // 기존 차트 제거
+            if (chart) {
+                chart.destroy();
+            }
+
+            // 새 차트 생성
+            const ctx = document.getElementById('result-chart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Zero Rate (%)',
+                            data: zeroRatesData,
+                            borderColor: 'rgb(75, 192, 192)',
+                            backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Forward Rate (%)',
+                            data: forwardRatesData,
+                            borderColor: 'rgb(255, 99, 132)',
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Zero Rate & Instantaneous Forward Rate',
+                            font: {
+                                size: 18
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Rate (%)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Tenor'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Zero Rates 테이블
+            const zeroTableBody = document.querySelector('#zero-rates-table tbody');
+            zeroTableBody.innerHTML = '';
+            result.zeroRates.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${item.tenor}</td><td>${item.rate.toFixed(4)}</td>`;
+                zeroTableBody.appendChild(row);
+            });
+
+            // Forward Rates 테이블
+            const forwardTableBody = document.querySelector('#forward-rates-table tbody');
+            forwardTableBody.innerHTML = '';
+            result.forwardRates.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${item.tenor}</td><td>${item.rate.toFixed(4)}</td>`;
+                forwardTableBody.appendChild(row);
+            });
+        }
+
+        // 에러 메시지 표시
+        function showError(message) {
+            const errorContainer = document.getElementById('error-container');
+            errorContainer.textContent = '⚠️ ' + message;
+            errorContainer.classList.remove('hidden');
+        }
+
+        function hideError() {
+            const errorContainer = document.getElementById('error-container');
+            errorContainer.classList.add('hidden');
+        }
+
+        function showChart() {
+            document.getElementById('chart-section').classList.remove('hidden');
+        }
+
+        function hideChart() {
+            document.getElementById('chart-section').classList.add('hidden');
+        }
+
+        // 이벤트 리스너
+        document.getElementById('date-select').addEventListener('change', (e) => {
+            loadRatesForDate(e.target.value);
+        });
+
+        document.getElementById('btn-bootstrap').addEventListener('click', performBootstrap);
+
+        document.getElementById('btn-add-row').addEventListener('click', () => {
+            const rowCount = hot.countRows();
+            hot.alter('insert_row_below', rowCount);
+        });
+
+        document.getElementById('btn-clear').addEventListener('click', () => {
+            hot.loadData([]);
+            hideChart();
+        });
+
+        // 초기화
+        window.addEventListener('DOMContentLoaded', () => {
+            initSpreadsheet();
+            loadDates();
+        });
+    </script>
+</body>
+</html>
+
